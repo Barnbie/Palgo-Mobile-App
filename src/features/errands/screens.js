@@ -235,6 +235,7 @@ function PalDetailFinal({ errand, onBack, onAccept, onCounter }) {
               : 'Time not specified')
           }
         />
+        <DetailRow Icon={Clock3} label={`Duration: ${errand.estimated_time || 'Not specified'}`} />
         <DetailRow Icon={Banknote} label={`User offer: ${money(errand.fee)}`} />
         <Text style={{ fontSize: 14, color: C.muted, marginTop: 7 }}>Special notes</Text>
         <Text style={{ fontSize: 13, lineHeight: 20, marginTop: 7 }}>
