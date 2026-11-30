@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { RoadLoader } from '../../components/RoadLoader';
 import { Alert, Modal, TouchableOpacity, View } from 'react-native';
 import { Text } from '../../components/ThemedText';
 import * as Shared from '../../AppComponents';
@@ -71,9 +72,13 @@ function PaymentScreen({ errandId, onBack, onRate, onHome }) {
     return (
       <Shell back={onBack}>
         <Header title="Payment" />
-        <Text style={{ textAlign: 'center', color: C.muted, marginTop: 32 }}>
-          {loaded ? 'No payment is due for this errand.' : 'Loading…'}
-        </Text>
+        {loaded ? (
+          <Text style={{ textAlign: 'center', color: C.muted, marginTop: 32 }}>
+            No payment is due for this errand.
+          </Text>
+        ) : (
+          <RoadLoader />
+        )}
       </Shell>
     );
 
@@ -227,4 +232,62 @@ function PalPaymentPrompt({ payment, onConfirm, onNotReceived }) {
   );
 }
 
-export { PaymentScreen, PalPaymentPrompt };
+/**
+ * What the Pal sees after marking an errand complete: where things stand (User confirming,
+ * User paying, payment received) with a way back home at every step.
+ */
+function PalCompleteStatus({ errand, onBack, onHome, onWallet }) {
+  const [payment, setPayment] = useState(null);
+  useEffect(() => {
+    if (!errand?.id) return undefined;
+    let alive = true;
+    const load = () =>
+      getErrandPayment(errand.id, 'pal')
+        .then((value) => alive && setPayment(value))
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [errand?.id]);
+
+  const user = payment?.otherName || errand?.person?.name || 'the User';
+  const percent = payment?.commissionRate != null ? Math.round(payment.commissionRate * 100) : 10;
+  let headline = 'Errand marked complete';
+  let detail = `Waiting for ${user} to confirm the errand is complete.`;
+  if (payment?.status === 'awaiting_payment') {
+    headline = 'Errand confirmed';
+    detail = `${user} confirmed the errand. Waiting for them to pay ${money(payment.amount)}. You will receive ${money(payment.palAmount)} after PalGo’s ${percent}% fee.`;
+  } else if (payment?.status === 'user_paid') {
+    headline = 'Payment sent';
+    detail = `${user} says they paid ${money(payment.amount)}. Check your account, then confirm in the pop-up.`;
+  } else if (payment?.status === 'confirmed') {
+    headline = 'Payment received';
+    detail = `${money(payment.palAmount)} has been added to your wallet (${money(payment.amount)} minus PalGo’s ${percent}% fee).`;
+  }
+  return (
+    <Shell back={onBack}>
+      <View style={{ alignItems: 'center', marginTop: 52 }}>
+        <Text style={{ fontSize: 21, fontWeight: '800', color: C.ink }}>{headline}</Text>
+      </View>
+      <View style={{ backgroundColor: C.paper, borderRadius: 18, padding: 18, marginTop: 30 }}>
+        <Text style={{ fontSize: 14, fontWeight: '800', color: C.ink }}>{errand?.title}</Text>
+        <Text style={{ fontSize: 13, color: C.muted, marginTop: 10, lineHeight: 20 }}>
+          {detail}
+        </Text>
+      </View>
+      <View style={{ marginTop: 28 }}>
+        {payment?.status === 'confirmed' ? (
+          <Button title="View my wallet" onPress={onWallet} />
+        ) : null}
+      </View>
+      <TouchableOpacity onPress={onHome} style={{ alignItems: 'center', padding: 18 }}>
+        <Text style={{ fontSize: 13, fontWeight: '800', color: C.blue }}>Back to home</Text>
+      </TouchableOpacity>
+    </Shell>
+  );
+}
+
+export { PaymentScreen, PalPaymentPrompt, PalCompleteStatus };

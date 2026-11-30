@@ -33,6 +33,7 @@ import {
 } from './components/glyphs';
 import { colors as C } from './theme';
 import { ArtBackground } from './components/art';
+import { RoadLoader } from './components/RoadLoader';
 import { RaisedField, RaisedTextInput } from './components/Input3D';
 import { homeProfileImage, palgoLogos, profileAssets } from './assets';
 import { UnreadContext } from './state/useUnreadCount';
@@ -226,7 +227,7 @@ function Notifications({ onBack, load, onSeen }) {
     <Shell back={onBack}>
       <Header eyebrow="UPDATES" title="Notifications." />
       {items === null ? (
-        <Text style={{ textAlign: 'center', color: C.muted, marginTop: 32 }}>Loading…</Text>
+        <RoadLoader />
       ) : items.length ? (
         items.map((item) => (
           <View

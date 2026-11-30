@@ -30,6 +30,8 @@ export default function App() {
   );
 }
 
+const FULL_BLEED = ['onboarding', 'entry', 'role', 'login', 'signup', 'splash'];
+
 function AppContent() {
   // Phones/tablets with an on-screen Android navigation bar: keep the app above it.
   const insets = useSafeAreaInsets();
@@ -150,7 +152,10 @@ function AppContent() {
       <View
         style={{
           flex: 1,
-          paddingBottom: insets.bottom,
+          // Full-bleed artwork screens run edge to edge; padding there would show a white strip.
+          paddingBottom: FULL_BLEED.some((n) => screen === n || screen.startsWith(n))
+            ? 0
+            : insets.bottom,
           backgroundColor:
             (account.role && TAB_SCREENS.includes(screen)) ||
             screen.startsWith('onboarding') ||
@@ -166,7 +171,11 @@ function AppContent() {
           {account.role === 'pal' && (
             <PalPaymentPrompt
               payment={payments.openPayments[0]}
-              onConfirm={payments.palConfirmsPayment}
+              onConfirm={async (errandId) => {
+                await payments.palConfirmsPayment(errandId);
+                errands.refreshErrands?.();
+                go('home');
+              }}
               onNotReceived={payments.palRejectsPayment}
             />
           )}

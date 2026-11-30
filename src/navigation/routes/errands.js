@@ -1,13 +1,7 @@
 import React from 'react';
 import { fetchNotifications, markNotificationsRead } from '../../lib/api/notifications';
 import { Alert } from 'react-native';
-import {
-  CompletionConfirm,
-  Notifications,
-  PalCompleteWaiting,
-  Success,
-  money,
-} from '../../AppComponents';
+import { CompletionConfirm, Notifications, Success, money } from '../../AppComponents';
 import { CreateCategoryFinal, CreateErrandFormFinal } from '../../features/auth/screens';
 import {
   CompletedErrandDetail,
@@ -21,7 +15,7 @@ import {
   TrackingHomeActive,
 } from '../../features/errands/screens';
 import { DateFilter } from '../../features/wallet/screens';
-import { PaymentScreen } from '../../features/payments/screens';
+import { PalCompleteStatus, PaymentScreen } from '../../features/payments/screens';
 import { ChatScreen } from '../../features/chat/screens';
 import { CancelErrandScreen } from '../../features/errands/cancel';
 
@@ -354,8 +348,18 @@ export const errandRoutes = {
   },
 
   'pal-complete': (c) => {
-    const back = () => c.go('pal-active');
-    return { back, view: <PalCompleteWaiting errand={c.current} onBack={back} /> };
+    const back = () => c.go('home');
+    return {
+      back,
+      view: (
+        <PalCompleteStatus
+          errand={c.current}
+          onBack={back}
+          onHome={back}
+          onWallet={() => c.go('wallet')}
+        />
+      ),
+    };
   },
 
   notifications: (c) => {
