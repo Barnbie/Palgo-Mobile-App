@@ -13,6 +13,7 @@ export const walletRoutes = {
     view: (
       <PalWalletLatest
         wallet={c.wallet}
+        transactions={c.walletTransactions}
         profileDetails={c.profileDetails}
         onWithdraw={showWithdrawalNotice}
         onTransactions={() => c.go('wallet-transactions')}
@@ -32,6 +33,7 @@ export const walletRoutes = {
       back,
       view: (
         <WalletTransactions
+          transactions={c.walletTransactions}
           onBack={back}
           onFilter={() => c.go('wallet-filter')}
           onOpen={(transaction) => {

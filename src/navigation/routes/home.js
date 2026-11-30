@@ -39,6 +39,11 @@ export function homeRoute(c) {
         onStart={c.updateStatus}
         onComplete={c.role === 'pal' ? c.finishErrandAsPal : c.requestUserCompletion}
         onConfirmCompletion={c.confirmErrandCompletion}
+        openPayments={c.openPayments}
+        onPay={(errandId) => {
+          c.setFocusedErrand({ id: errandId });
+          c.go('payment');
+        }}
         onCounterAvailable={(item) => {
           c.setFocusedErrand(item);
           c.go('counter-offer');

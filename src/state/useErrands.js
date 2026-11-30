@@ -203,7 +203,8 @@ export function useErrands({ role, authUserId, screen, screenRef, go, notify }) 
       setErrand(saved);
       setAccountErrands((rows) => mergeById(rows, updated));
       setFocusedErrand(saved);
-      go('completed-detail');
+      // Next: the User pays (the Pal then confirms they received it).
+      go('payment');
     } catch (error) {
       Alert.alert(
         'Could not confirm completion',

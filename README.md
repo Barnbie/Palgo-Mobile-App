@@ -193,3 +193,12 @@ Unused chat, payment, receipt and counter-offer screens and the `commissionRate`
 - User screen: while the Pal travels it shows "On the way" + the ETA headline; once the Pal taps Start it changes to "Errand started" / "Your Pal has started your errand". The Pal gets a confirmation ("Start only when you have arrived and are beginning the work") before Start.
 - The completion pop-up's Confirm now completes the errand directly (no second confirm screen) and opens the completed-errand page with Rate. (The pop-up was also wrongly mounted on the Pal's home; it is now on the User home only.)
 - **Stars build gradually** (`202611210007_gradual_stars.sql`): shown rating = average × min(reviews, 50) / 50, so 10 five-star reviews = 1.0 and 50 = 5.0. Applies to Pals and Users everywhere.
+
+## Stage: payments (10% commission)
+
+Flow: Pal marks complete → User confirms (pop-up) → **Payment page** (fee, where to pay, "I've made payment") → the Pal gets a pop-up "Have you received your payment?" (Yes / No / Decide later) → on Yes the Pal's wallet is credited with the fee minus PalGo's 10%, the User is told, and the User can rate.
+
+- Database (`202611300001_payments.sql`): `payments` (created automatically when an errand becomes completed, with the commission worked out then), `wallet_transactions` (the Pal's ledger), `commission_rate()` (reads `app_settings.commission_rate`, default 0.10), and functions `get_errand_payment`, `get_open_payments`, `mark_payment_sent`, `confirm_payment_received`, `reject_payment`, `get_wallet`. Everything is checked server-side (only the User can mark sent, only the Pal can confirm); the User and Pal both get notifications (and push).
+- **Where the User pays:** the page shows `app_settings.payment_account` (`{"bank": "...", "number": "...", "name": "..."}`). Set it with `insert into public.app_settings(key, value) values ('payment_account', '{"bank":"…","number":"…","name":"…"}') on conflict (key) do update set value = excluded.value;`. When a payment provider (virtual accounts) is added, each errand will carry its own account.
+- App: `usePayments` polls open payments + the Pal wallet every 8 s; the wallet screens now show real balance and history; the User's Home shows a "Payment due" card; a completed errand shows "Pay now" until paid.
+- Not built yet: withdrawals (the Withdraw button still shows its notice), a payment provider, refunds/disputes.

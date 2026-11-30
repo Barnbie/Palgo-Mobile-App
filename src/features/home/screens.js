@@ -433,6 +433,8 @@ function UserHomeLatest({
   onCounterAvailable,
   onViewAvailable,
   onConfirmCompletion,
+  openPayments = [],
+  onPay,
 }) {
   const recent = errands[0];
   const isActive =
@@ -510,6 +512,32 @@ function UserHomeLatest({
         >
           <Text style={s.homeRequestText}>Request an errand</Text>
         </GradientButton>
+        {panelState > 0 && !!openPayments.length && (
+          <TouchableOpacity
+            onPress={() => onPay?.(openPayments[0].errandId)}
+            style={{
+              backgroundColor: C.soft('#E7EEFF'),
+              borderRadius: 18,
+              padding: 14,
+              marginTop: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: C.ink }}>
+                {openPayments[0].status === 'user_paid' ? 'Payment sent' : 'Payment due'} ·{' '}
+                {money(openPayments[0].amount)}
+              </Text>
+              <Text style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>
+                {openPayments[0].title}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: C.blue }}>
+              {openPayments[0].status === 'user_paid' ? 'View' : 'Pay now'}
+            </Text>
+          </TouchableOpacity>
+        )}
         {panelState > 0 && (
           <>
             <Text style={s.homeSectionTitle}>Active errand</Text>

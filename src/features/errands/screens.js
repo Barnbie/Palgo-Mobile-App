@@ -80,7 +80,7 @@ function Rating({ name, image, onDone, onBack }) {
     </Shell>
   );
 }
-function CompletedErrandDetail({ errand = {}, pal, role, onBack, onRate }) {
+function CompletedErrandDetail({ errand = {}, pal, role, onBack, onRate, onPay }) {
   const [reviewed, setReviewed] = useState(!!errand.reviewedByCurrentUser);
   useEffect(() => {
     let alive = true;
@@ -145,6 +145,11 @@ function CompletedErrandDetail({ errand = {}, pal, role, onBack, onRate }) {
         <Text>Agreed service fee</Text>
         <Text style={{ fontWeight: '800' }}>{money(fee)}</Text>
       </View>
+      {onPay ? (
+        <View style={{ marginBottom: 12 }}>
+          <Button title="Pay now" onPress={onPay} />
+        </View>
+      ) : null}
       {reviewed ? (
         <Text style={{ fontSize: 13, color: C.muted, textAlign: 'center', marginTop: 18 }}>
           You have reviewed this errand.

@@ -21,6 +21,7 @@ import {
   TrackingHomeActive,
 } from '../../features/errands/screens';
 import { DateFilter } from '../../features/wallet/screens';
+import { PaymentScreen } from '../../features/payments/screens';
 import { ChatScreen } from '../../features/chat/screens';
 import { CancelErrandScreen } from '../../features/errands/cancel';
 
@@ -199,6 +200,30 @@ export const errandRoutes = {
           onRate={() => {
             c.setErrand(item);
             c.go(c.role === 'pal' ? 'rating-customer' : 'rating');
+          }}
+          onPay={
+            c.role === 'user' && (c.openPayments || []).some((p) => p.errandId === item?.id)
+              ? () => c.go('payment')
+              : undefined
+          }
+        />
+      ),
+    };
+  },
+
+  payment: (c) => {
+    const item = c.focusedErrand || c.current;
+    const back = () => c.go('home');
+    return {
+      back,
+      view: (
+        <PaymentScreen
+          errandId={item?.id}
+          onBack={back}
+          onHome={back}
+          onRate={() => {
+            c.setErrand(item);
+            c.go('rating');
           }}
         />
       ),

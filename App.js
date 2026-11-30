@@ -15,12 +15,12 @@ import { useErrands } from './src/state/useErrands';
 import { THEME_MODES, usePreferences } from './src/state/usePreferences';
 import { UnreadContext, useUnreadCount } from './src/state/useUnreadCount';
 import { usePalLocationSharing } from './src/state/useLiveLocation';
+import { usePayments } from './src/state/usePayments';
+import { PalPaymentPrompt } from './src/features/payments/screens';
 import { useRouter } from './src/state/useRouter';
 import { useWithdrawalPin } from './src/state/useWithdrawalPin';
 
 const TOAST_MS = 2200;
-// Pal earnings are not connected to payments yet.
-const EMPTY_WALLET = { available: 0, total: 0, withdrawn: 0 };
 
 export default function App() {
   return (
@@ -65,6 +65,11 @@ function AppContent() {
     authUserId: account.authUserId,
     errands: errands.accountErrands,
   });
+  const payments = usePayments({
+    role: account.role,
+    authUserId: account.authUserId,
+    notify,
+  });
   // The theme choice belongs to the login, so it follows the person to any device and role.
   const { setThemeMode } = preferences;
   useEffect(() => {
@@ -108,7 +113,9 @@ function AppContent() {
     notify,
     chooseAuthIntent,
     rememberedEmail: storedPreferences.get(REMEMBERED_EMAIL_KEY, ''),
-    wallet: EMPTY_WALLET,
+    wallet: payments.wallet,
+    walletTransactions: payments.transactions,
+    openPayments: payments.openPayments,
     selectedTransaction,
     setSelectedTransaction,
     activePal: errands.errand?.pal || {
@@ -156,6 +163,13 @@ function AppContent() {
         <View style={[s.safe, { backgroundColor: colors.canvas }]}>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           {route.view}
+          {account.role === 'pal' && (
+            <PalPaymentPrompt
+              payment={payments.openPayments[0]}
+              onConfirm={payments.palConfirmsPayment}
+              onNotReceived={payments.palRejectsPayment}
+            />
+          )}
           {account.role && TAB_SCREENS.includes(screen) && (
             <PalGoBottomTabs role={account.role} screen={tabFor(screen)} go={go} />
           )}
