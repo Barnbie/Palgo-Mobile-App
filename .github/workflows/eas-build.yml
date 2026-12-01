@@ -1,0 +1,44 @@
+name: EAS development build (Android)
+
+# Run from GitHub: Actions > "EAS development build (Android)" > Run workflow.
+# Needs one repository secret, EXPO_TOKEN (expo.dev > Account settings > Access tokens).
+# When it finishes, the run summary shows the APK link to install on the phone.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+      - name: Build the development client on EAS
+        run: eas build --profile development --platform android --non-interactive --json > build.json
+        env:
+          CI: '1'
+      - name: Show the APK link
+        if: always()
+        run: |
+          if [ -f build.json ]; then
+            node -e "
+              const builds = JSON.parse(require('fs').readFileSync('build.json', 'utf8'));
+              const b = Array.isArray(builds) ? builds[0] : builds;
+              const lines = ['## PalGo development build', '', 'Status: ' + (b.status || 'unknown'), '',
+                'APK: ' + ((b.artifacts && (b.artifacts.buildUrl || b.artifacts.applicationArchiveUrl)) || 'not available'), '',
+                'Build page: ' + (b.buildDetailsPageUrl || '')];
+              require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+            "
+          fi
