@@ -18,11 +18,15 @@ function toRow(item) {
   const date = item.createdAt ? new Date(item.createdAt) : null;
   return {
     id: item.id,
-    name: earning ? item.title || 'Errand payment' : 'Withdrawal',
+    name: earning
+      ? item.title || 'Errand payment'
+      : item.amount > 0
+        ? 'Withdrawal returned'
+        : 'Withdrawal',
     meta: date ? date.toLocaleString() : '',
-    amount: `${earning ? '+' : '-'}${naira(Math.abs(item.amount))}`,
-    status: earning ? 'Received' : 'Withdrawn',
-    color: earning ? '#16A34A' : undefined,
+    amount: `${item.amount >= 0 ? '+' : '-'}${naira(Math.abs(item.amount))}`,
+    status: earning || item.amount > 0 ? 'Received' : 'Withdrawn',
+    color: item.amount >= 0 ? '#16A34A' : undefined,
     reference: String(item.id || '')
       .slice(0, 8)
       .toUpperCase(),

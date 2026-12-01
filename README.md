@@ -176,29 +176,10 @@ Unused chat, payment, receipt and counter-offer screens and the `commissionRate`
 - 3D inputs (and the auth fields, terms and remember rows) now use the full available width instead of a fixed 367px. The date-of-birth field uses the same 3D look.
 - Pal setup: "Full address" (house number, street, estate) plus city and state; About me and at least one preferred errand type are required; occupation is optional.
 
-## Stage: onboarding on tablets, map pins from the errand address
+## Stage: real payments (Paystack)
 
-- Onboarding, entry and role screens get a blue strip under the app (under the Android nav bar). On tablets the logo sits lower and the image, title and dots are centred together. Primary buttons (Next, Sign Up, Login, User, Pal, Request an errand) stretch to the available width.
-- Map: the pin for the User is the address typed on the errand (not the User's phone location). The address is looked up with fallbacks (full address, then street, area, city) and retried; the Pal's own blue pin is drawn from their live position.
-- "On the way, estimated arrival" is shown on the User's screen only; the Pal sees their status.
-
-## Stage: map theme, wrong-pin guard, User status layout
-
-- The map follows the app's light/dark setting (not the phone's): `userInterfaceStyle` + a dark `customMapStyle`.
-- Address lookup uses the area (e.g. Amuwo Odofin, Lagos) as an anchor; a match more than 15 km from it is ignored, so a pin can no longer land in another part of the city. If nothing exact is found the pin sits on the area.
-- User tracking screen: top line (dot + "On the way" / "Accepted…" / "Arrived"), then "Pal is about N min away from you", then the Pal's name — same order as the Pal screen.
-
-## Stage: errand started status, direct confirm, gradual stars
-
-- User screen: while the Pal travels it shows "On the way" + the ETA headline; once the Pal taps Start it changes to "Errand started" / "Your Pal has started your errand". The Pal gets a confirmation ("Start only when you have arrived and are beginning the work") before Start.
-- The completion pop-up's Confirm now completes the errand directly (no second confirm screen) and opens the completed-errand page with Rate. (The pop-up was also wrongly mounted on the Pal's home; it is now on the User home only.)
-- **Stars build gradually** (`202611210007_gradual_stars.sql`): shown rating = average × min(reviews, 50) / 50, so 10 five-star reviews = 1.0 and 50 = 5.0. Applies to Pals and Users everywhere.
-
-## Stage: payments (10% commission)
-
-Flow: Pal marks complete → User confirms (pop-up) → **Payment page** (fee, where to pay, "I've made payment") → the Pal gets a pop-up "Have you received your payment?" (Yes / No / Decide later) → on Yes the Pal's wallet is credited with the fee minus PalGo's 10%, the User is told, and the User can rate.
-
-- Database (`202611300001_payments.sql`): `payments` (created automatically when an errand becomes completed, with the commission worked out then), `wallet_transactions` (the Pal's ledger), `commission_rate()` (reads `app_settings.commission_rate`, default 0.10), and functions `get_errand_payment`, `get_open_payments`, `mark_payment_sent`, `confirm_payment_received`, `reject_payment`, `get_wallet`. Everything is checked server-side (only the User can mark sent, only the Pal can confirm); the User and Pal both get notifications (and push).
-- **Where the User pays:** the page shows `app_settings.payment_account` (`{"bank": "...", "number": "...", "name": "..."}`). Set it with `insert into public.app_settings(key, value) values ('payment_account', '{"bank":"…","number":"…","name":"…"}') on conflict (key) do update set value = excluded.value;`. When a payment provider (virtual accounts) is added, each errand will carry its own account.
-- App: `usePayments` polls open payments + the Pal wallet every 8 s; the wallet screens now show real balance and history; the User's Home shows a "Payment due" card; a completed errand shows "Pay now" until paid.
-- Not built yet: withdrawals (the Withdraw button still shows its notice), a payment provider, refunds/disputes.
+- **Pay-in:** when a User confirms an errand, `payments-api` (`createAccount`) asks Paystack for a one-time bank account for that errand. The User transfers the exact amount; Paystack's `charge.success` webhook (`paystack-webhook`) settles it automatically: payment `confirmed`, Pal wallet credited with the fee minus 10%, and both people get a push + email. "I have made payments" just re-checks with Paystack.
+- **Withdrawals:** the Pal picks a bank, enters an account number (name is resolved by Paystack), amount and PIN (if set). `payments-api` (`withdraw`) reserves the money, creates a transfer recipient and sends a Paystack transfer; `transfer.success/failed/reversed` webhooks finish it (failures refund the wallet).
+- **Setup:** set the Supabase secret `PAYSTACK_SECRET_KEY` (test key first). In Paystack > Settings > API Keys & Webhooks set the test webhook URL to `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`. The secret key is never in the app. Live mode needs Paystack business verification and Transfers with OTP turned off.
+- **Test mode:** development builds show "Simulate payment (test mode)", which only works while the secret key is `sk_test_…`.
+- Migration `202612010001_paystack.sql`; functions `payments-api`, `paystack-webhook`.

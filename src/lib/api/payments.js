@@ -50,3 +50,40 @@ export async function getWallet() {
   if (error) throw error;
   return data || { available: 0, total: 0, withdrawn: 0, transactions: [] };
 }
+
+/** Calls the Paystack gateway (Supabase edge function) and returns its JSON, or throws a readable error. */
+async function gateway(body) {
+  const client = requireClient();
+  const { data, error } = await client.functions.invoke('payments-api', { body });
+  if (error) {
+    let message = '';
+    try {
+      message = (await error.context?.json?.())?.error || '';
+    } catch {
+      // not JSON
+    }
+    throw new Error(message || 'Could not reach the payment service. Check your connection.');
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+/** User: the bank account to pay this errand into (issued per errand). */
+export const createPaymentAccount = (errandId) => gateway({ action: 'createAccount', errandId });
+
+/** User: ask the payment service whether the transfer has arrived. Resolves to the payment status. */
+export const verifyPayment = (errandId) => gateway({ action: 'verify', errandId });
+
+/** Development builds only (test keys): pretend the transfer arrived. */
+export const simulatePayment = (errandId) => gateway({ action: 'simulate', errandId });
+
+/** Pal: Nigerian banks for withdrawals. */
+export const listBanks = async () => (await gateway({ action: 'banks' })).banks || [];
+
+/** Pal: the account holder's name for a bank + account number. */
+export const resolveBankAccount = async (bankCode, accountNumber) =>
+  (await gateway({ action: 'resolve', bankCode, accountNumber })).accountName;
+
+/** Pal: withdraw wallet money to a bank account. */
+export const withdrawToBank = ({ amount, bankCode, bankName, accountNumber }) =>
+  gateway({ action: 'withdraw', amount, bankCode, bankName, accountNumber });

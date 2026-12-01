@@ -215,6 +215,7 @@ export const errandRoutes = {
           errandId={item?.id}
           onBack={back}
           onHome={back}
+          onReport={() => c.go('profile-report')}
           onRate={() => {
             c.setErrand(item);
             c.go('rating');
@@ -354,9 +355,13 @@ export const errandRoutes = {
       view: (
         <PalCompleteStatus
           errand={c.current}
+          balance={c.wallet?.available}
           onBack={back}
           onHome={back}
           onWallet={() => c.go('wallet')}
+          onWithdraw={() => c.go('withdraw')}
+          onFindErrands={back}
+          onRate={() => c.go('rating-customer')}
         />
       ),
     };

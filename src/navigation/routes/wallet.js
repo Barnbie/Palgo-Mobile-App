@@ -5,9 +5,24 @@ import {
   TransactionDetails,
   WalletTransactions,
 } from '../../features/wallet/screens';
-import { showWithdrawalNotice } from '../notices';
+import { WithdrawScreen } from '../../features/payments/withdraw';
 
 export const walletRoutes = {
+  withdraw: (c) => {
+    const back = () => c.go('wallet');
+    return {
+      back,
+      view: (
+        <WithdrawScreen
+          balance={Number(c.wallet?.available) || 0}
+          pin={c.palPin}
+          onBack={back}
+          onDone={back}
+        />
+      ),
+    };
+  },
+
   wallet: (c) => ({
     back: () => c.go('home'),
     view: (
@@ -15,7 +30,7 @@ export const walletRoutes = {
         wallet={c.wallet}
         transactions={c.walletTransactions}
         profileDetails={c.profileDetails}
-        onWithdraw={showWithdrawalNotice}
+        onWithdraw={() => c.go('withdraw')}
         onTransactions={() => c.go('wallet-transactions')}
         onOpenTransaction={(transaction) => {
           c.setSelectedTransaction(transaction);

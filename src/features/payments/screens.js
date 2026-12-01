@@ -1,43 +1,120 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RoadLoader } from '../../components/RoadLoader';
-import { Alert, Modal, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, Share, TouchableOpacity, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Text } from '../../components/ThemedText';
 import * as Shared from '../../AppComponents';
 import { colors as C } from '../../theme';
-import { getErrandPayment, markPaymentSent } from '../../lib/api/payments';
+import {
+  createPaymentAccount,
+  getErrandPayment,
+  simulatePayment,
+  verifyPayment,
+} from '../../lib/api/payments';
 
-const { Shell, Header, Button, money } = Shared;
+const { Shell, Button, money } = Shared;
 
 const POLL_MS = 5000;
+const GREEN = '#10B981';
 
-function Row({ label, value, bold }) {
+/** The green tick badge used on the payment screens. */
+function PaymentCheck({ size = 110 }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120">
+      <Defs>
+        <LinearGradient id="pg" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#34D399" />
+          <Stop offset="1" stopColor="#059669" />
+        </LinearGradient>
+      </Defs>
+      <Rect x="10" y="10" width="100" height="100" rx="36" fill="url(#pg)" />
+      <Path
+        d="M36 62 L53 79 L86 42"
+        stroke="#FFFFFF"
+        strokeWidth="13"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}
+
+const Title = ({ children }) => (
+  <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink, textAlign: 'center' }}>
+    {children}
+  </Text>
+);
+
+function InfoCard({ children }) {
   return (
     <View
       style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderColor: C.line,
+        backgroundColor: C.white,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: C.blue,
+        paddingVertical: 22,
+        paddingHorizontal: 26,
+        gap: 14,
       }}
     >
-      <Text style={{ fontSize: 13, color: C.muted }}>{label}</Text>
-      <Text
-        selectable
-        style={{ fontSize: 13, fontWeight: bold ? '800' : '600', color: C.ink, flexShrink: 1 }}
-      >
-        {value}
-      </Text>
+      {children}
     </View>
   );
 }
 
+const Line = ({ children, bold }) => (
+  <Text selectable style={{ fontSize: 15, color: C.ink, fontWeight: bold ? '800' : '400' }}>
+    {children}
+  </Text>
+);
+
+const GreenLink = ({ title, onPress }) => (
+  <TouchableOpacity onPress={onPress} style={{ alignItems: 'center', padding: 14 }}>
+    <Text
+      style={{ fontSize: 15, fontWeight: '800', color: GREEN, textDecorationLine: 'underline' }}
+    >
+      {title}
+    </Text>
+  </TouchableOpacity>
+);
+
+function SmallButton({ title, color, onPress, disabled }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      style={{
+        flex: 1,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: color,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{title}</Text>
+    </TouchableOpacity>
+  );
+}
+
+const timeLeft = (iso) => {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (!(ms > 0)) return 'expired';
+  return `${Math.ceil(ms / 60000)} min left`;
+};
+
 /**
- * The User's payment page: what to pay, where to pay it, and "I've made payment".
- * The Pal then confirms they received it (see PalPaymentPrompt).
+ * The User's "Make Payment" page. PalGo issues a bank account just for this errand; when the
+ * transfer lands the payment is confirmed automatically and the Pal is paid (minus PalGo's fee).
  */
-function PaymentScreen({ errandId, onBack, onRate, onHome }) {
+function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
   const [payment, setPayment] = useState(null);
+  const [account, setAccount] = useState(null);
+  const [expires, setExpires] = useState(null);
+  const [accountError, setAccountError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -50,20 +127,46 @@ function PaymentScreen({ errandId, onBack, onRate, onHome }) {
     setLoaded(true);
   }, [errandId]);
 
+  const issueAccount = useCallback(async () => {
+    setAccountError('');
+    try {
+      const result = await createPaymentAccount(errandId);
+      if (result.account) {
+        setAccount(result.account);
+        setExpires(result.expiresAt);
+      }
+    } catch (error) {
+      setAccountError(error?.message || 'Could not get a payment account.');
+    }
+  }, [errandId]);
+
   useEffect(() => {
     if (!errandId) return undefined;
     load();
-    const timer = setInterval(load, POLL_MS);
-    return () => clearInterval(timer);
-  }, [errandId, load]);
+    issueAccount();
+    const timer = setInterval(() => {
+      load();
+      verifyPayment(errandId).catch(() => {});
+    }, POLL_MS * 2);
+    const fast = setInterval(load, POLL_MS);
+    return () => {
+      clearInterval(timer);
+      clearInterval(fast);
+    };
+  }, [errandId, load, issueAccount]);
 
-  const paid = async () => {
+  const check = async (simulate) => {
     setBusy(true);
     try {
-      await markPaymentSent(errandId);
+      const result = await (simulate ? simulatePayment(errandId) : verifyPayment(errandId));
       await load();
+      if (result.status !== 'confirmed')
+        Alert.alert(
+          'Not received yet',
+          'We have not seen your transfer yet. It can take a minute after you send it — we will update this page automatically.',
+        );
     } catch (error) {
-      Alert.alert('Could not update payment', error?.message || 'Please try again.');
+      Alert.alert('Could not check payment', error?.message || 'Please try again.');
     }
     setBusy(false);
   };
@@ -71,7 +174,9 @@ function PaymentScreen({ errandId, onBack, onRate, onHome }) {
   if (!payment)
     return (
       <Shell back={onBack}>
-        <Header title="Payment" />
+        <View style={{ alignItems: 'center', marginTop: 20 }}>
+          <Title>Make Payment</Title>
+        </View>
         {loaded ? (
           <Text style={{ textAlign: 'center', color: C.muted, marginTop: 32 }}>
             No payment is due for this errand.
@@ -83,89 +188,105 @@ function PaymentScreen({ errandId, onBack, onRate, onHome }) {
     );
 
   const palName = payment.otherName || 'your Pal';
-  const account = payment.account;
+  const shown = account || (payment.provider === 'paystack' ? payment.account : null);
+  const done = payment.status === 'confirmed';
+  const waitingManual = payment.status === 'user_paid';
+  const shareDetails = () =>
+    Share.share({
+      message: `Pay ${money(payment.amount)} to ${shown?.name}\n${shown?.bank}\nAccount: ${shown?.number}`,
+    }).catch(() => {});
+
   return (
     <Shell back={onBack}>
-      <Header title="Payment" sub="Your errand is complete. Pay your Pal to finish." />
-      <View style={{ backgroundColor: C.paper, borderRadius: 20, padding: 18, marginBottom: 16 }}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: C.ink }}>{payment.title}</Text>
-        <Text style={{ fontSize: 12, color: C.muted, marginTop: 4, marginBottom: 8 }}>
-          Pal: {palName}
-        </Text>
-        <Row label="Agreed errand fee" value={money(payment.amount)} />
-        <Row label="Total to pay" value={money(payment.amount)} bold />
-      </View>
-
-      <Text style={{ fontSize: 14, fontWeight: '800', marginBottom: 8 }}>Pay by bank transfer</Text>
-      <View style={{ backgroundColor: C.paper, borderRadius: 20, padding: 18, marginBottom: 18 }}>
-        {account?.number ? (
-          <>
-            <Row label="Bank" value={account.bank || '—'} />
-            <Row label="Account number" value={account.number} bold />
-            <Row label="Account name" value={account.name || '—'} />
-          </>
-        ) : (
-          <Text style={{ fontSize: 12, color: C.muted, lineHeight: 18 }}>
-            The PalGo payment account will show here once payments are switched on. For now you can
-            still tap “I’ve made payment” to try the flow.
-          </Text>
-        )}
-      </View>
-
-      {payment.status === 'awaiting_payment' && (
-        <Button
-          title={busy ? 'Please wait…' : 'I’ve made payment'}
-          onPress={busy ? undefined : paid}
-        />
-      )}
-      {payment.status === 'user_paid' && (
-        <View style={{ backgroundColor: C.paper, borderRadius: 20, padding: 18 }}>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: C.ink, textAlign: 'center' }}>
-            Waiting for {palName} to confirm
-          </Text>
-          <Text
-            style={{
-              fontSize: 12,
-              color: C.muted,
-              textAlign: 'center',
-              marginTop: 8,
-              lineHeight: 18,
-            }}
-          >
-            We asked your Pal to confirm they received {money(payment.amount)}. You will be told as
-            soon as they do.
-          </Text>
+      <View style={{ alignItems: 'center', marginTop: 14 }}>
+        <Title>{done ? 'Payment Confirmed' : 'Make Payment'}</Title>
+        <View style={{ marginVertical: 18 }}>
+          <PaymentCheck />
         </View>
-      )}
-      {payment.status === 'confirmed' && (
-        <View style={{ backgroundColor: C.paper, borderRadius: 20, padding: 18 }}>
-          <Text style={{ fontSize: 15, fontWeight: '800', color: C.mint, textAlign: 'center' }}>
-            Payment confirmed ✓
-          </Text>
-          <Text
-            style={{
-              fontSize: 12,
-              color: C.muted,
-              textAlign: 'center',
-              marginTop: 8,
-              lineHeight: 18,
-            }}
-          >
+        <Line>Errand: {payment.title}</Line>
+        <View style={{ height: 12 }} />
+        <Line>Payment Amount: {money(payment.amount)}</Line>
+      </View>
+
+      {done ? (
+        <View style={{ marginTop: 30 }}>
+          <Text style={{ textAlign: 'center', color: C.muted, fontSize: 13, lineHeight: 20 }}>
             {palName} has received your payment. Thank you for using PalGo!
           </Text>
+          <View style={{ marginTop: 22 }}>
+            <Button title="Rate your Pal" onPress={onRate} />
+          </View>
+          <GreenLink title="Back to home" onPress={onHome} />
         </View>
-      )}
+      ) : (
+        <>
+          <View style={{ alignItems: 'center', marginTop: 26, marginBottom: 12 }}>
+            <Line>Pay to this Account:</Line>
+          </View>
+          <InfoCard>
+            {shown?.number ? (
+              <>
+                <Line>Bank: {shown.bank}</Line>
+                <Line>Account No: {shown.number}</Line>
+                <Line>Name: {shown.name}</Line>
+                <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+                  <SmallButton
+                    title="Copy"
+                    color={GREEN}
+                    onPress={() => Share.share({ message: String(shown.number) }).catch(() => {})}
+                  />
+                  <SmallButton title="Share" color={C.blue} onPress={shareDetails} />
+                </View>
+                {expires ? (
+                  <Text style={{ fontSize: 11, color: C.muted }}>
+                    This account is only for this payment · {timeLeft(expires)}
+                  </Text>
+                ) : null}
+              </>
+            ) : accountError ? (
+              <>
+                <Text style={{ fontSize: 13, color: C.muted, lineHeight: 19 }}>{accountError}</Text>
+                <SmallButton title="Try again" color={C.blue} onPress={issueAccount} />
+              </>
+            ) : (
+              <RoadLoader label="Getting your account" style={{ marginTop: 0 }} />
+            )}
+          </InfoCard>
 
-      {payment.status !== 'awaiting_payment' && (
-        <View style={{ marginTop: 16 }}>
-          <Button title="Rate your Pal" onPress={onRate} />
-        </View>
+          <Text style={{ fontSize: 13, color: C.ink, marginTop: 14, textAlign: 'center' }}>
+            ⚠️ Pay the exact amount. We confirm your transfer automatically.
+          </Text>
+
+          <View style={{ marginTop: 22 }}>
+            <Button
+              title={
+                busy
+                  ? 'Checking…'
+                  : waitingManual
+                    ? 'Waiting for confirmation…'
+                    : 'I have made payments'
+              }
+              onPress={busy ? undefined : () => check(false)}
+            />
+          </View>
+          {__DEV__ && shown?.number ? (
+            <TouchableOpacity
+              onPress={busy ? undefined : () => check(true)}
+              style={{ alignItems: 'center', padding: 14 }}
+            >
+              <Text style={{ fontSize: 12, color: C.muted }}>Simulate payment (test mode)</Text>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity onPress={onHome} style={{ alignItems: 'center', padding: 10 }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: C.blue }}>Pay later</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onReport} style={{ alignItems: 'center', padding: 10 }}>
+            <Text style={{ fontSize: 13, color: '#EF4444', textDecorationLine: 'underline' }}>
+              Report Issue
+            </Text>
+          </TouchableOpacity>
+        </>
       )}
-      <TouchableOpacity onPress={onHome} style={{ alignItems: 'center', padding: 16 }}>
-        <Text style={{ fontSize: 13, fontWeight: '800', color: C.blue }}>
-          {payment.status === 'awaiting_payment' ? 'Pay later' : 'Back to home'}
-        </Text>
-      </TouchableOpacity>
     </Shell>
   );
 }
@@ -233,10 +354,19 @@ function PalPaymentPrompt({ payment, onConfirm, onNotReceived }) {
 }
 
 /**
- * What the Pal sees after marking an errand complete: where things stand (User confirming,
- * User paying, payment received) with a way back home at every step.
+ * What the Pal sees after marking an errand complete: the same two screens as the design —
+ * "Errand Complete" while waiting for the User to pay, then "Payment Received!" with the split.
  */
-function PalCompleteStatus({ errand, onBack, onHome, onWallet }) {
+function PalCompleteStatus({
+  errand,
+  balance,
+  onBack,
+  onHome,
+  onWallet,
+  onWithdraw,
+  onFindErrands,
+  onRate,
+}) {
   const [payment, setPayment] = useState(null);
   useEffect(() => {
     if (!errand?.id) return undefined;
@@ -254,36 +384,67 @@ function PalCompleteStatus({ errand, onBack, onHome, onWallet }) {
   }, [errand?.id]);
 
   const user = payment?.otherName || errand?.person?.name || 'the User';
-  const percent = payment?.commissionRate != null ? Math.round(payment.commissionRate * 100) : 10;
-  let headline = 'Errand marked complete';
-  let detail = `Waiting for ${user} to confirm the errand is complete.`;
-  if (payment?.status === 'awaiting_payment') {
-    headline = 'Errand confirmed';
-    detail = `${user} confirmed the errand. Waiting for them to pay ${money(payment.amount)}. You will receive ${money(payment.palAmount)} after PalGo’s ${percent}% fee.`;
-  } else if (payment?.status === 'user_paid') {
-    headline = 'Payment sent';
-    detail = `${user} says they paid ${money(payment.amount)}. Check your account, then confirm in the pop-up.`;
-  } else if (payment?.status === 'confirmed') {
-    headline = 'Payment received';
-    detail = `${money(payment.palAmount)} has been added to your wallet (${money(payment.amount)} minus PalGo’s ${percent}% fee).`;
-  }
+
+  if (payment?.status === 'confirmed')
+    return (
+      <Shell back={onBack}>
+        <View style={{ alignItems: 'center', marginTop: 70 }}>
+          <PaymentCheck />
+          <View style={{ height: 16 }} />
+          <Title>Payment Received!</Title>
+        </View>
+        <View style={{ marginTop: 34 }}>
+          <InfoCard>
+            <Line>Customer paid: {money(payment.amount)}</Line>
+            <Line>
+              Service Fee: <Text style={{ fontWeight: '800' }}>-{money(payment.commission)}</Text>
+            </Line>
+            <View style={{ height: 4 }} />
+            <Line>
+              Added to wallet: <Text style={{ fontWeight: '800' }}>{money(payment.palAmount)}</Text>
+            </Line>
+            <Line>
+              Current balance: <Text style={{ fontWeight: '800' }}>{money(balance)}</Text>
+            </Line>
+          </InfoCard>
+        </View>
+        <GreenLink title="Rate customer" onPress={onRate} />
+        <View style={{ flexDirection: 'row', gap: 16, marginTop: 24 }}>
+          <SmallButton title="Withdraw to Bank" color="#8FB0FF" onPress={onWithdraw} />
+          <SmallButton title="Find more Errands" color={C.blue} onPress={onFindErrands} />
+        </View>
+        <View style={{ marginTop: 40 }}>
+          <GreenLink title="View Earnings" onPress={onWallet} />
+        </View>
+      </Shell>
+    );
+
+  const detail =
+    payment?.status === 'awaiting_payment'
+      ? 'Payment details shared with customer.'
+      : payment?.status === 'user_paid'
+        ? `${user} says they paid. We are confirming it.`
+        : `Waiting for ${user} to confirm the errand is complete.`;
   return (
     <Shell back={onBack}>
-      <View style={{ alignItems: 'center', marginTop: 52 }}>
-        <Text style={{ fontSize: 21, fontWeight: '800', color: C.ink }}>{headline}</Text>
+      <View style={{ alignItems: 'center', marginTop: 20 }}>
+        <Title>Errand Complete !</Title>
+        <View style={{ marginVertical: 20 }}>
+          <PaymentCheck />
+        </View>
       </View>
-      <View style={{ backgroundColor: C.paper, borderRadius: 18, padding: 18, marginTop: 30 }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', color: C.ink }}>{errand?.title}</Text>
-        <Text style={{ fontSize: 13, color: C.muted, marginTop: 10, lineHeight: 20 }}>
-          {detail}
-        </Text>
+      <InfoCard>
+        <Line>Errand: {errand?.title}</Line>
+        <Line>Customer: {user}</Line>
+        <Line>Payment Amount: {money(payment?.amount ?? errand?.fee)}</Line>
+      </InfoCard>
+      <View style={{ alignItems: 'center', marginTop: 28 }}>
+        <Line>{detail}</Line>
       </View>
-      <View style={{ marginTop: 28 }}>
-        {payment?.status === 'confirmed' ? (
-          <Button title="View my wallet" onPress={onWallet} />
-        ) : null}
+      <View style={{ alignItems: 'center', marginTop: 90 }}>
+        <Line>Waiting for payment...</Line>
       </View>
-      <TouchableOpacity onPress={onHome} style={{ alignItems: 'center', padding: 18 }}>
+      <TouchableOpacity onPress={onHome} style={{ alignItems: 'center', padding: 24 }}>
         <Text style={{ fontSize: 13, fontWeight: '800', color: C.blue }}>Back to home</Text>
       </TouchableOpacity>
     </Shell>
