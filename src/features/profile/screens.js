@@ -1,4 +1,5 @@
 import { GradientButton } from '../../components/GradientButton';
+import { DoneBadge } from '../../components/DoneBadge';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Linking, Modal, TouchableOpacity, View } from 'react-native';
 import { customSkillsOf, parseList } from '../../config/skills';
@@ -857,7 +858,7 @@ function ProfileDeleteSuccessLatest({ onDone }) {
   return (
     <Shell>
       <View style={{ alignItems: 'center', marginTop: 142 }}>
-        <CheckCircle2 size={74} color={C.mint} fill={C.mint} />
+        <DoneBadge size={110} />
         <Text style={{ fontSize: 25, fontWeight: '800', color: C.mint, marginTop: 22 }}>
           Profile Deleted
         </Text>

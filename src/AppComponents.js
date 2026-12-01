@@ -34,6 +34,7 @@ import {
 import { colors as C } from './theme';
 import { ArtBackground } from './components/art';
 import { RoadLoader } from './components/RoadLoader';
+import { DoneBadge } from './components/DoneBadge';
 import { RaisedField, RaisedTextInput } from './components/Input3D';
 import { homeProfileImage, palgoLogos, profileAssets } from './assets';
 import { UnreadContext } from './state/useUnreadCount';
@@ -296,19 +297,8 @@ function Success({ icon, title, copy, primary, onPrimary, secondary, onSecondary
         ) : icon ? (
           <Text style={s.successIcon}>{icon}</Text>
         ) : (
-          <View
-            style={{
-              height: 82,
-              width: 82,
-              borderRadius: 41,
-              borderWidth: 2,
-              borderColor: C.blue,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 18,
-            }}
-          >
-            <CheckCircle2 size={38} color={C.mint} />
+          <View style={{ marginBottom: 18 }}>
+            <DoneBadge size={104} />
           </View>
         )}
         <Text style={s.eyebrow}>SUCCESS</Text>

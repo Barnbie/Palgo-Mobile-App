@@ -117,6 +117,7 @@ function AppContent() {
     rememberedEmail: storedPreferences.get(REMEMBERED_EMAIL_KEY, ''),
     wallet: payments.wallet,
     walletTransactions: payments.transactions,
+    walletLoaded: payments.loaded,
     openPayments: payments.openPayments,
     selectedTransaction,
     setSelectedTransaction,

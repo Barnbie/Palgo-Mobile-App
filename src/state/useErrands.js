@@ -39,6 +39,7 @@ const mergeById = (rows, updated) =>
  */
 export function useErrands({ role, authUserId, screen, screenRef, go, notify }) {
   const [errand, setErrand] = useState(null);
+  const [errandsLoaded, setErrandsLoaded] = useState(false);
   const [accountErrands, setAccountErrands] = useState([]);
   const [focusedErrand, setFocusedErrand] = useState(null);
   const [offers, setOffers] = useState([]);
@@ -79,10 +80,12 @@ export function useErrands({ role, authUserId, screen, screenRef, go, notify }) 
       if (message !== lastErrorRef.current) notify(message);
       lastErrorRef.current = message;
     }
+    setErrandsLoaded(true);
   }, [applyRows, notify, role, signedIn]);
 
   // Reset when the signed-in profile changes.
   useEffect(() => {
+    setErrandsLoaded(false);
     setAccountErrands([]);
     setOffers([]);
     setErrand(null);
@@ -299,6 +302,7 @@ export function useErrands({ role, authUserId, screen, screenRef, go, notify }) 
   }
 
   return {
+    errandsLoaded,
     errand,
     setErrand,
     current,

@@ -45,6 +45,7 @@ export function usePayments({ role, authUserId, notify }) {
   const [openPayments, setOpenPayments] = useState([]);
   const [wallet, setWallet] = useState(EMPTY_WALLET);
   const [transactions, setTransactions] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const signedIn = Boolean(role && authUserId && supabase);
 
   const refreshPayments = useCallback(async () => {
@@ -63,6 +64,7 @@ export function usePayments({ role, authUserId, notify }) {
     } catch {
       // Keep what we have; the next check tries again.
     }
+    setLoaded(true);
   }, [role, signedIn]);
 
   useEffect(() => {
@@ -70,6 +72,7 @@ export function usePayments({ role, authUserId, notify }) {
       setOpenPayments([]);
       setWallet(EMPTY_WALLET);
       setTransactions([]);
+      setLoaded(false);
       return undefined;
     }
     refreshPayments();
@@ -108,6 +111,7 @@ export function usePayments({ role, authUserId, notify }) {
   return {
     openPayments,
     wallet,
+    loaded,
     transactions,
     refreshPayments,
     palConfirmsPayment,

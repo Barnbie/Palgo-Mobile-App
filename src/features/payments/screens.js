@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RoadLoader } from '../../components/RoadLoader';
 import { Alert, Modal, Share, TouchableOpacity, View } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import * as Clipboard from 'expo-clipboard';
+import { DoneBadge } from '../../components/DoneBadge';
 import { Text } from '../../components/ThemedText';
 import * as Shared from '../../AppComponents';
 import { colors as C } from '../../theme';
@@ -17,52 +18,6 @@ const { Shell, Button, money } = Shared;
 const POLL_MS = 5000;
 const GREEN = '#10B981';
 
-/** The glossy green tick badge used on the payment screens (drawn in code to match the design). */
-function PaymentCheck({ size = 110 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 140 140">
-      <Defs>
-        <LinearGradient id="pgBody" x1="0.1" y1="0" x2="0.9" y2="1">
-          <Stop offset="0" stopColor="#4ADE9F" />
-          <Stop offset="0.55" stopColor="#10B981" />
-          <Stop offset="1" stopColor="#047857" />
-        </LinearGradient>
-        <LinearGradient id="pgShine" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.55" />
-          <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
-        </LinearGradient>
-        <LinearGradient id="pgTick" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor="#D1FAE5" />
-        </LinearGradient>
-      </Defs>
-      <G rotation="-8" origin="70, 70">
-        <Rect x="22" y="26" width="100" height="100" rx="42" fill="#064E3B" opacity="0.28" />
-        <Rect x="18" y="16" width="104" height="104" rx="44" fill="url(#pgBody)" />
-        <Rect x="26" y="20" width="88" height="46" rx="34" fill="url(#pgShine)" />
-        <Path
-          d="M44 73 L62 91 L100 48"
-          stroke="#065F46"
-          strokeOpacity="0.35"
-          strokeWidth="17"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-          transform="translate(2 4)"
-        />
-        <Path
-          d="M44 73 L62 91 L100 48"
-          stroke="url(#pgTick)"
-          strokeWidth="16"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </G>
-    </Svg>
-  );
-}
-
 const Title = ({ children }) => (
   <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink, textAlign: 'center' }}>
     {children}
@@ -73,7 +28,7 @@ function InfoCard({ children }) {
   return (
     <View
       style={{
-        backgroundColor: C.white,
+        backgroundColor: C.paper,
         borderRadius: 20,
         borderWidth: 1,
         borderColor: C.blue,
@@ -133,7 +88,7 @@ const timeLeft = (iso) => {
  * The User's "Make Payment" page. PalGo issues a bank account just for this errand; when the
  * transfer lands the payment is confirmed automatically and the Pal is paid (minus PalGo's fee).
  */
-function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
+function PaymentScreen({ errandId, onBack, onRate, onHome, onReport, onCopied }) {
   const [payment, setPayment] = useState(null);
   const [account, setAccount] = useState(null);
   const [expires, setExpires] = useState(null);
@@ -263,7 +218,7 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
                 title="I Paid Through App"
                 onPress={() => {
                   setPendingSeen(true);
-                  check(false);
+                  check(__DEV__);
                 }}
               />
             </View>
@@ -287,7 +242,7 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
       <View style={{ alignItems: 'center', marginTop: 14 }}>
         <Title>{done ? 'Payment Confirmed' : 'Make Payment'}</Title>
         <View style={{ marginVertical: 18 }}>
-          <PaymentCheck />
+          <DoneBadge />
         </View>
         <Line>Errand: {payment.title}</Line>
         <View style={{ height: 12 }} />
@@ -319,7 +274,10 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
                   <SmallButton
                     title="Copy"
                     color={GREEN}
-                    onPress={() => Share.share({ message: String(shown.number) }).catch(() => {})}
+                    onPress={async () => {
+                      await Clipboard.setStringAsync(String(shown.number));
+                      onCopied?.();
+                    }}
                   />
                   <SmallButton title="Share" color={C.blue} onPress={shareDetails} />
                 </View>
@@ -352,20 +310,9 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
                     ? 'Waiting for confirmation…'
                     : 'I have made payments'
               }
-              onPress={busy ? undefined : () => check(false)}
+              onPress={busy ? undefined : () => check(__DEV__)}
             />
           </View>
-          {__DEV__ && shown?.number ? (
-            <TouchableOpacity
-              onPress={busy ? undefined : () => check(true)}
-              style={{ alignItems: 'center', padding: 14 }}
-            >
-              <Text style={{ fontSize: 12, color: C.muted }}>Simulate payment (test mode)</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity onPress={onHome} style={{ alignItems: 'center', padding: 10 }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: C.blue }}>Pay later</Text>
-          </TouchableOpacity>
           <TouchableOpacity onPress={onReport} style={{ alignItems: 'center', padding: 10 }}>
             <Text style={{ fontSize: 13, color: '#EF4444', textDecorationLine: 'underline' }}>
               Report Issue
@@ -475,7 +422,7 @@ function PalCompleteStatus({
     return (
       <Shell back={onBack}>
         <View style={{ alignItems: 'center', marginTop: 70 }}>
-          <PaymentCheck />
+          <DoneBadge />
           <View style={{ height: 16 }} />
           <Title>Payment Received!</Title>
         </View>
@@ -516,7 +463,7 @@ function PalCompleteStatus({
       <View style={{ alignItems: 'center', marginTop: 20 }}>
         <Title>Errand Complete !</Title>
         <View style={{ marginVertical: 20 }}>
-          <PaymentCheck />
+          <DoneBadge />
         </View>
       </View>
       <InfoCard>

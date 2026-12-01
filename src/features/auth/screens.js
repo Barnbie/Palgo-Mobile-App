@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DoneBadge } from '../../components/DoneBadge';
 import {
   Alert,
   Image,
@@ -40,14 +41,7 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import * as ImagePicker from 'expo-image-picker';
 import { colors as C } from '../../theme';
 import { onboardingSlideImages, palgoBackgrounds } from '../../assets';
-import {
-  CameraIcon,
-  EyeIcon,
-  EyeOffIcon,
-  LockIcon,
-  MailIcon,
-  SuccessBadge,
-} from '../../components/icons';
+import { CameraIcon, EyeIcon, EyeOffIcon, LockIcon, MailIcon } from '../../components/icons';
 import { RaisedField, RaisedTextInput } from '../../components/Input3D';
 
 const {
@@ -890,7 +884,7 @@ function UserEmailVerified({ onContinue }) {
   return (
     <AuthBackground variant="authentication">
       <View style={[a.authScreen, { flex: 1, justifyContent: 'center', paddingTop: 70 }]}>
-        <SuccessBadge size={92} />
+        <DoneBadge size={104} />
         <Text style={[a.authTitle, { marginTop: 22 }]}>Email verified</Text>
         <Text style={[a.authCopy, { marginBottom: 28 }]}>
           Your email address is confirmed. Your account is ready.

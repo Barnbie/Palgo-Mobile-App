@@ -17,6 +17,7 @@ import {
 import { DateFilter } from '../../features/wallet/screens';
 import { PalCompleteStatus, PaymentScreen } from '../../features/payments/screens';
 import { ChatScreen } from '../../features/chat/screens';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { CancelErrandScreen } from '../../features/errands/cancel';
 
 // Where the chat's back arrow returns to.
@@ -76,7 +77,9 @@ export const errandRoutes = {
 
   errands: (c) => ({
     back: () => c.go('home'),
-    view: (
+    view: !c.errandsLoaded ? (
+      <LoadingScreen onBack={() => c.go('home')} />
+    ) : (
       <ErrandsUpdated
         role={c.role}
         errands={c.accountErrands}
@@ -216,6 +219,7 @@ export const errandRoutes = {
           onBack={back}
           onHome={back}
           onReport={() => c.go('profile-report')}
+          onCopied={() => c.notify('Account number copied')}
           onRate={() => {
             c.setErrand(item);
             c.go('rating');

@@ -5,6 +5,7 @@ import {
   TransactionDetails,
   WalletTransactions,
 } from '../../features/wallet/screens';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { WithdrawScreen } from '../../features/payments/withdraw';
 
 export const walletRoutes = {
@@ -26,7 +27,9 @@ export const walletRoutes = {
 
   wallet: (c) => ({
     back: () => c.go('home'),
-    view: (
+    view: !c.walletLoaded ? (
+      <LoadingScreen onBack={() => c.go('home')} />
+    ) : (
       <PalWalletLatest
         wallet={c.wallet}
         transactions={c.walletTransactions}
