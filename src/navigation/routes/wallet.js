@@ -18,6 +18,7 @@ export const walletRoutes = {
           pin={c.palPin}
           onBack={back}
           onDone={back}
+          onSetPin={() => c.go('profile-pin')}
         />
       ),
     };

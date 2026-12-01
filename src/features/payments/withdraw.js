@@ -27,7 +27,7 @@ const Label = ({ children }) => (
 );
 
 /** Pal: withdraw wallet money to a bank account (bank, account number, amount, PIN if set). */
-function WithdrawScreen({ balance, pin, onBack, onDone }) {
+function WithdrawScreen({ balance, pin, onBack, onDone, onSetPin }) {
   const [banks, setBanks] = useState(null);
   const [bank, setBank] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -68,7 +68,7 @@ function WithdrawScreen({ balance, pin, onBack, onDone }) {
     [banks, query],
   );
   const value = Number(amount.replace(/,/g, ''));
-  const ready = bank && holder && value >= 100 && value <= balance && (!pin || pinInput === pin);
+  const ready = bank && holder && value >= 100 && value <= balance && pin && pinInput === pin;
 
   const submit = async () => {
     setBusy(true);
@@ -81,7 +81,9 @@ function WithdrawScreen({ balance, pin, onBack, onDone }) {
       });
       Alert.alert(
         result.status === 'success' ? 'Withdrawal sent' : 'Withdrawal on its way',
-        `${money(value)} is going to ${result.accountName || holder} (${bank.name}). We will notify you when it lands.`,
+        result.simulated
+          ? `Test mode: ${money(value)} was marked as sent to ${result.accountName || holder}. No real money moved.`
+          : `${money(value)} is going to ${result.accountName || holder} (${bank.name}). We will notify you when it lands.`,
       );
       onDone();
     } catch (error) {
@@ -89,6 +91,22 @@ function WithdrawScreen({ balance, pin, onBack, onDone }) {
     }
     setBusy(false);
   };
+
+  if (!pin)
+    return (
+      <Shell back={onBack}>
+        <Header
+          eyebrow="WALLET"
+          title="Set a withdrawal PIN."
+          sub="Required before you can withdraw."
+        />
+        <Text style={{ fontSize: 14, color: C.muted, lineHeight: 21, marginBottom: 24 }}>
+          Your withdrawal PIN protects your earnings. You will enter it each time you withdraw to
+          your bank. It is stored only on this phone.
+        </Text>
+        <Button title="Set withdrawal PIN" onPress={onSetPin} />
+      </Shell>
+    );
 
   return (
     <Shell back={onBack}>
@@ -133,7 +151,7 @@ function WithdrawScreen({ balance, pin, onBack, onDone }) {
         </Text>
       ) : null}
 
-      {pin ? (
+      {
         <>
           <Label>Withdrawal PIN</Label>
           <TextInput
@@ -147,7 +165,7 @@ function WithdrawScreen({ balance, pin, onBack, onDone }) {
             placeholderTextColor={C.muted}
           />
         </>
-      ) : null}
+      }
 
       <View style={{ marginTop: 28, opacity: ready ? 1 : 0.5 }}>
         <Button

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RoadLoader } from '../../components/RoadLoader';
 import { Alert, Modal, Share, TouchableOpacity, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Text } from '../../components/ThemedText';
 import * as Shared from '../../AppComponents';
 import { colors as C } from '../../theme';
@@ -17,25 +17,48 @@ const { Shell, Button, money } = Shared;
 const POLL_MS = 5000;
 const GREEN = '#10B981';
 
-/** The green tick badge used on the payment screens. */
+/** The glossy green tick badge used on the payment screens (drawn in code to match the design). */
 function PaymentCheck({ size = 110 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 120 120">
+    <Svg width={size} height={size} viewBox="0 0 140 140">
       <Defs>
-        <LinearGradient id="pg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#34D399" />
-          <Stop offset="1" stopColor="#059669" />
+        <LinearGradient id="pgBody" x1="0.1" y1="0" x2="0.9" y2="1">
+          <Stop offset="0" stopColor="#4ADE9F" />
+          <Stop offset="0.55" stopColor="#10B981" />
+          <Stop offset="1" stopColor="#047857" />
+        </LinearGradient>
+        <LinearGradient id="pgShine" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.55" />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+        </LinearGradient>
+        <LinearGradient id="pgTick" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="1" stopColor="#D1FAE5" />
         </LinearGradient>
       </Defs>
-      <Rect x="10" y="10" width="100" height="100" rx="36" fill="url(#pg)" />
-      <Path
-        d="M36 62 L53 79 L86 42"
-        stroke="#FFFFFF"
-        strokeWidth="13"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
+      <G rotation="-8" origin="70, 70">
+        <Rect x="22" y="26" width="100" height="100" rx="42" fill="#064E3B" opacity="0.28" />
+        <Rect x="18" y="16" width="104" height="104" rx="44" fill="url(#pgBody)" />
+        <Rect x="26" y="20" width="88" height="46" rx="34" fill="url(#pgShine)" />
+        <Path
+          d="M44 73 L62 91 L100 48"
+          stroke="#065F46"
+          strokeOpacity="0.35"
+          strokeWidth="17"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+          transform="translate(2 4)"
+        />
+        <Path
+          d="M44 73 L62 91 L100 48"
+          stroke="url(#pgTick)"
+          strokeWidth="16"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </G>
     </Svg>
   );
 }
@@ -117,6 +140,7 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
   const [accountError, setAccountError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingSeen, setPendingSeen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -187,6 +211,10 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
       </Shell>
     );
 
+  const overdue =
+    payment.status === 'awaiting_payment' &&
+    payment.createdAt &&
+    Date.now() - new Date(payment.createdAt).getTime() >= 30 * 60 * 1000;
   const palName = payment.otherName || 'your Pal';
   const shown = account || (payment.provider === 'paystack' ? payment.account : null);
   const done = payment.status === 'confirmed';
@@ -198,6 +226,64 @@ function PaymentScreen({ errandId, onBack, onRate, onHome, onReport }) {
 
   return (
     <Shell back={onBack}>
+      <Modal visible={Boolean(overdue) && !pendingSeen} transparent animationType="fade">
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: C.white,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: C.blue,
+              padding: 24,
+            }}
+          >
+            <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink, textAlign: 'center' }}>
+              ⏰ Payment Pending
+            </Text>
+            <Text style={{ fontSize: 15, color: C.ink, marginTop: 22, lineHeight: 24 }}>
+              It's been 30 minutes since errand completion.
+            </Text>
+            <Text style={{ fontSize: 15, color: C.ink, marginTop: 14, lineHeight: 24 }}>
+              If you paid outside the app, this violates our terms of service.
+            </Text>
+            <Text style={{ fontSize: 15, color: C.ink, marginTop: 18 }}>
+              ⚠️ Your account may be suspended.
+            </Text>
+            <View style={{ marginTop: 24 }}>
+              <Button
+                title="I Paid Through App"
+                onPress={() => {
+                  setPendingSeen(true);
+                  check(false);
+                }}
+              />
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                setPendingSeen(true);
+                onReport?.();
+              }}
+              style={{ alignItems: 'center', padding: 14 }}
+            >
+              <Text style={{ fontSize: 13, color: '#EF4444', textDecorationLine: 'underline' }}>
+                Report Issue
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setPendingSeen(true)} style={{ alignItems: 'center' }}>
+              <Text style={{ fontSize: 12, color: C.muted }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       <View style={{ alignItems: 'center', marginTop: 14 }}>
         <Title>{done ? 'Payment Confirmed' : 'Make Payment'}</Title>
         <View style={{ marginVertical: 18 }}>

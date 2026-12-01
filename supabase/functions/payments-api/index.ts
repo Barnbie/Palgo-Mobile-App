@@ -146,6 +146,11 @@ Deno.serve(async (request) => {
       method: 'POST',
       body: JSON.stringify({ source: 'balance', amount: Math.round(amount * 100), recipient: code, reference, reason: 'PalGo withdrawal' }),
     });
+    if (!transfer.ok && secretKey().startsWith('sk_test') && transfer.body?.code === 'transfer_unavailable') {
+      // Test mode on a Starter business: Paystack refuses payouts, so pretend it worked to test the flow.
+      await admin.rpc('finish_withdrawal', { ref: reference, ok: true });
+      return json({ status: 'success', accountName, simulated: true });
+    }
     if (!transfer.ok) {
       console.error('transfer failed', JSON.stringify(transfer.body));
       return fail(transfer.body?.message || 'The transfer failed. Your money is back in your wallet.');

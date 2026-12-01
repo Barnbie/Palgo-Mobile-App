@@ -182,4 +182,5 @@ Unused chat, payment, receipt and counter-offer screens and the `commissionRate`
 - **Withdrawals:** the Pal picks a bank, enters an account number (name is resolved by Paystack), amount and PIN (if set). `payments-api` (`withdraw`) reserves the money, creates a transfer recipient and sends a Paystack transfer; `transfer.success/failed/reversed` webhooks finish it (failures refund the wallet).
 - **Setup:** set the Supabase secret `PAYSTACK_SECRET_KEY` (test key first). In Paystack > Settings > API Keys & Webhooks set the test webhook URL to `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`. The secret key is never in the app. Live mode needs Paystack business verification and Transfers with OTP turned off.
 - **Test mode:** development builds show "Simulate payment (test mode)", which only works while the secret key is `sk_test_…`.
+- **Starter business:** Paystack refuses payouts until the business is upgraded to a Registered Business; in test mode withdrawals are then marked as sent (simulated) so the flow can be tested.
 - Migration `202612010001_paystack.sql`; functions `payments-api`, `paystack-webhook`.
