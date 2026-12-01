@@ -1,13 +1,5 @@
 import { useContext, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Platform,
-  ScrollView,
-  Share,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Modal, Platform, ScrollView, Share, TouchableOpacity, View } from 'react-native';
 import { Text } from '../../components/ThemedText';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {

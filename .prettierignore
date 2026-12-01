@@ -5,3 +5,5 @@ dist
 .expo
 .android-sdk
 pnpm-lock.yaml
+supabase
+google-services.json

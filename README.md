@@ -69,6 +69,7 @@ Deploy `supabase/functions/delete-account` (`supabase functions deploy delete-ac
 Unused chat, payment, receipt and counter-offer screens and the `commissionRate` helper were removed as dead code. They remain in git history at commit `82cba83`.
 
 ## Progress: profile and settings (20 Nov 2026)
+
 - Look: code-drawn icons, 3D inputs, dark mode inside the app, gradient buttons.
 - Support page: WhatsApp, phone and email cards (placeholders live in `src/config/contact.js`).
 - Terms and Privacy drafts live in `src/features/profile/legal.js` (needs legal review).
@@ -78,25 +79,30 @@ Unused chat, payment, receipt and counter-offer screens and the `commissionRate`
 - Not done yet: real push/email delivery (needs Firebase and a Brevo API key), phone verification, Pal ID review.
 
 ## Notifications (20 Nov 2026)
+
 - In-app feed: `notifications` table, shown on the bell screen. Errand status changes create rows through a database trigger.
 - Delivery: each new row calls the `send-notification` edge function, which sends an Expo push (to tokens in `push_tokens`) and a Brevo email, depending on the person's switches.
 - To finish setup: add `BREVO_API_KEY` and `MAIL_FROM_EMAIL` as Supabase Edge Function secrets; for Android push add a Firebase `google-services.json` (EAS file variable `GOOGLE_SERVICES_JSON`) and upload the FCM credentials with `eas credentials`; then make a new EAS development build (adds `expo-notifications`).
 
 ## Counter offers and errand cards (20 Nov 2026)
+
 - A Pal can answer a pending errand with their own price and note (`make_counter_offer`). The User sees each offer as a card with the Pal's photo, name, rating and amount, opens the details, and accepts or declines (`accept_counter_offer`, `decline_counter_offer`). Accepting assigns that Pal at the offered price and declines the other offers. Migration `202611200005_counter_offers.sql` (applied live).
 - Errand cards: larger amount, two equal buttons. View details (blue, left) plus Cancel (pending), Complete (active) or Accept (offer / Pal pending, green, right).
 - Pals see "Offer sent" on errands they offered on. New alerts go through the existing notification pipeline.
 
 ## Dark mode and theme (21 Nov 2026)
+
 - Dark mode: errand cards use the navy card colour; selected chips/tiles are blue in dark mode (green in light mode).
 - The theme choice (light / dark / system) is saved on the device and on the login (`user_metadata.theme_mode`), so it survives logout/login and applies to both User and Pal.
 
 ## Pal errand feed and notification bell (21 Nov 2026)
+
 - Pals choose what they receive: by default only errands that match the skills they signed up with; the "Receive all errands" switch in Pal settings turns on every errand (`pal_profiles.receive_all_errands`, migration `202611200006`). Matching, available Pals get a "New errand available" notification when an errand is posted. Category-to-skill matching lives in `skills_for_category()`; location is not used yet.
 - Home and Pal wallet show a plain bell with a red unread count (nothing when there are none). The notifications page has an icon and text when empty.
 - Errand cards: pending amber, active blue, completed green, cancelled red; amount is green in dark mode. Errand and date filter chips stay green in dark mode.
 
 ## Area matching, custom skills, detail icons (21 Nov 2026)
+
 - Errands now have an Area (neighbourhood) and State; Pals list the areas they work in (sign-up and Occupation / Skills settings). Migration `202611200007`.
 - Local errands (shopping, pickup, delivery, cleaning, repairs, others) go to Pals whose areas match; Styling and Cooking are wide, matched by state. Pals with no areas fall back to state matching. "Receive all errands" lifts the skill filter only, not the location filter.
 - New categories Styling and Cooking; new Pal skills Makeup artist and Caterer.
@@ -104,16 +110,19 @@ Unused chat, payment, receipt and counter-offer screens and the `commissionRate`
 - Errand detail icons sit in a very light circle of their own colour.
 
 ## Spelling tolerance, vicinity, current location (21 Nov 2026)
+
 - Place matching forgives small spelling mistakes (`place_matches` uses `fuzzystrmatch`). A Pal's vicinity is the areas they listed plus the city and address from sign-up (migration `202611200008`).
 - "Receive all errands" now means every errand, any skill, anywhere.
 - "Use current location" on the errand form fills the address, area and state from the phone's GPS (`src/lib/currentLocation.js`, `expo-location`). It needs a new EAS development build.
 
 ## One location field (21 Nov 2026)
+
 - The errand form has a single required location field: typed by hand, or filled by Use current location (street, area, local government area, city, state). Area and State inputs were removed.
 - Matching uses the location text: its parts are compared (with spelling tolerance) with the Pal's sign-up address, city and listed areas. The state is worked out from the text (`infer_state`). Pals see the address without its first (street) line. Migration `202611200009`.
 - `expo-location` is loaded only when the button is tapped, so older builds still start.
 
 ## Speed: pictures (21 Nov 2026)
+
 - The splash stays up until the app's pictures are loaded (`src/lib/preloadAssets.js`), so backgrounds and illustrations are ready when a screen opens. Profile photos are prefetched and fade in; while loading, only the quiet user icon shows (no placeholder words). Placeholder labels remain only for artwork that has not been added yet.
 - In development, pictures are fetched from the computer over wifi, so first loads are slower than in an installed release build.
 
